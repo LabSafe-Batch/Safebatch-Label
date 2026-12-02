@@ -62,13 +62,26 @@ with col2:
                     Finaliza con un **Resumen Ejecutivo para el Diseñador / Imprenta** con acciones concretas antes de imprimir.
                     """
                     
-                    respuesta = client.models.generate_content(
-                        model="gemini-3.8-flash",
-                        contents=[imagen, prompt_auditoria]
-                    )
+                    modelos_disponibles = ["gemini-3.8-flash", "gemini-3.8-flash-lite"]
+                    respuesta = None
                     
-                    st.success("¡Auditoría completada!")
-                    st.markdown(respuesta.text)
+                    for modelo in modelos_disponibles:
+                        try:
+                            respuesta = client.models.generate_content(
+                                model=modelo,
+                                contents=[imagen, prompt_auditoria]
+                            )
+                            break
+                        except Exception as err:
+                            if "503" in str(err) or "UNAVAILABLE" in str(err):
+                                continue
+                            raise err
                     
+                    if respuesta is not None:
+                        st.success("¡Auditoría completada!")
+                        st.markdown(respuesta.text)
+                    else:
+                        st.warning("⚠️ Los servidores de IA tienen alta demanda en este momento. Espera 15 segundos y vuelve a presionar el botón.")
+                        
                 except Exception as e:
                     st.error(f"Ocurrió un error al analizar la imagen: {e}")
