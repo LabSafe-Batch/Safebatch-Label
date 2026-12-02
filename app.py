@@ -62,10 +62,18 @@ with col2:
                     Finaliza con un **Resumen Ejecutivo para el Diseñador / Imprenta** con acciones concretas antes de imprimir.
                     """
                     
-                    modelos_disponibles = ["gemini-3.8-flash", "gemini-3.8-flash-lite"]
-                    respuesta = None
+                    # Consulta dinámicamente los modelos activos de la cuenta que soportan visión/texto
+                    modelos_activos = [
+                        m.name.replace("models/", "")
+                        for m in client.models.list()
+                        if "generateContent" in (m.supported_actions or [])
+                        and "flash" in m.name.lower()
+                        and "embedding" not in m.name.lower()
+                    ]
+                    modelos_activos.sort(key=lambda x: 0 if "3.8-flash" in x else 1)
                     
-                    for modelo in modelos_disponibles:
+                    respuesta = None
+                    for modelo in modelos_activos:
                         try:
                             respuesta = client.models.generate_content(
                                 model=modelo,
@@ -73,7 +81,7 @@ with col2:
                             )
                             break
                         except Exception as err:
-                            if "503" in str(err) or "UNAVAILABLE" in str(err):
+                            if "503" in str(err) or "UNAVAILABLE" in str(err) or "404" in str(err) or "429" in str(err):
                                 continue
                             raise err
                     
