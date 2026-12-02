@@ -9,12 +9,8 @@ st.title("🏷️ SafeBatch Label™")
 st.subheader("Auditoría Pre-Imprenta de Etiquetado Nutricional (RSA DS 977/96 & Ley 20.606)")
 st.markdown("Sube el arte final o una foto nítida de tu etiqueta para detectar hallazgos regulatorios antes de imprimir.")
 
-# 2. Barra lateral para configuración y datos físicos del envase
+# 2. Barra lateral: Datos físicos del envase
 with st.sidebar:
-    st.header("🔑 Configuración")
-    api_key = st.text_input("Ingresa tu Gemini API Key", type="password", placeholder="AIza...")
-    
-    st.divider()
     st.header("📐 Datos del Envase")
     tipo_alimento = st.selectbox("Naturaleza del alimento", ["Sólido (g)", "Líquido (ml)"])
     ancho_cm = st.number_input("Ancho cara principal (cm)", min_value=1.0, value=10.0, step=0.5)
@@ -37,14 +33,14 @@ with col2:
     st.markdown("### 2. Informe de Auditoría Regulatoria")
     
     if st.button("🔍 Auditar Etiqueta Ahora", type="primary", use_container_width=True):
-        if not api_key:
-            st.error("⚠️ Por favor ingresa tu API Key en el menú lateral izquierdo.")
+        if "GEMINI_API_KEY" not in st.secrets:
+            st.error("⚠️ Falta configurar GEMINI_API_KEY en los Secrets de Streamlit Cloud.")
         elif archivo_subido is None:
             st.warning("⚠️ Primero debes subir una imagen de la etiqueta.")
         else:
             with st.spinner("Analizando cumplimiento según RSA DS 977/96 y Ley 20.606..."):
                 try:
-                    client = genai.Client(api_key=api_key)
+                    client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
                     
                     prompt_auditoria = f"""
                     Actúa como un Ingeniero en Alimentos experto en regulación sanitaria chilena (Reglamento Sanitario de los Alimentos DS 977/96 y Ley 20.606 sobre composición nutricional y sellos "ALTO EN").
