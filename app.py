@@ -18,10 +18,22 @@ st.markdown("Sube las fotos o artes finales de **todas las caras del envase** (f
 with st.sidebar:
     st.header("📐 Datos del Envase")
     tipo_alimento = st.selectbox("Naturaleza del alimento", ["Sólido (g)", "Líquido (ml)"])
-    ancho_cm = st.number_input("Ancho cara principal (cm)", min_value=1.0, value=10.0, step=0.5)
-    alto_cm = st.number_input("Alto cara principal (cm)", min_value=1.0, value=15.0, step=0.5)
+    
+    st.markdown("**Cara Principal (Frontal)**")
+    ancho_cm = st.number_input("Ancho cara principal (cm)", min_value=1.0, value=9.5, step=0.5)
+    alto_cm = st.number_input("Alto del envase (cm)", min_value=1.0, value=17.5, step=0.5)
     area_cm2 = round(ancho_cm * alto_cm, 2)
     st.info(f"Superficie cara principal: **{area_cm2} cm²**")
+    
+    tiene_laterales = st.checkbox("¿Envase con caras laterales? (ej. Tetra Pak, caja)", value=True)
+    if tiene_laterales:
+        ancho_lateral_cm = st.number_input("Ancho / Profundidad lateral (cm)", min_value=1.0, value=6.0, step=0.5)
+        area_lateral_cm2 = round(ancho_lateral_cm * alto_cm, 2)
+        st.info(f"Superficie cara lateral: **{area_lateral_cm2} cm²**")
+        info_lateral_prompt = f"- Dimensiones cara lateral: {ancho_lateral_cm} cm x {alto_cm} cm (Área lateral: {area_lateral_cm2} cm², donde suele ubicarse tabla nutricional, ingredientes y alérgenos)."
+    else:
+        info_lateral_prompt = "- Envase sin caras laterales diferenciadas (formato plano/cilíndrico)."
+
     st.caption("💡 Tip: Sube todas las caras visibles del producto (frente, tabla nutricional, ingredientes y base/lote) para una auditoría sin vacíos.")
     
     st.divider()
@@ -66,31 +78,39 @@ with col2:
                     client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
                     
                     prompt_auditoria = f"""
-                    Actúa como un Ingeniero en Alimentos experto en regulación sanitaria chilena (Reglamento Sanitario de los Alimentos DS 977/96 y Ley 20.606 sobre composición nutricional y sellos "ALTO EN").
+                    Eres el motor de análisis regulatorio del sistema SafeBatch Label™ para la revisión preventiva de rotulado de alimentos en Chile bajo el Reglamento Sanitario de los Alimentos (DS N° 977/96) y la Ley N° 20.606.
                     
-                    El usuario ha subido {len(imagenes)} imagen(es) correspondientes a las distintas caras de UN MISMO envase. Debes consolidar y cruzar toda la información visible entre todas las caras antes de emitir cada juicio.
+                    ESTILO Y TONO OBLIGATORIOS:
+                    - Redacta en tercera persona / tono técnico neutro e impersonal.
+                    - NUNCA te atribuyas títulos profesionales ni hables en primera persona (prohibido escribir frases como "Como Ingeniero en Alimentos...", "Como experto..." o "Presento el informe...").
+                    - Comienza directamente con el encabezado: "### 📋 Informe Técnico de Revisión de Rotulación — SafeBatch Label™" seguido de la identificación breve del producto detectado y las caras analizadas.
+                    
+                    El usuario ha subido {len(imagenes)} imagen(es) correspondientes a las distintas caras de UN MISMO envase (frontal, posterior y/o laterales). Consolida y cruza toda la información visible entre todas las caras antes de emitir cada juicio.
                     
                     Parámetros físicos del envase:
                     - Naturaleza del alimento: {tipo_alimento}
-                    - Dimensiones cara principal: {ancho_cm} cm x {alto_cm} cm (Área: {area_cm2} cm²).
+                    - Dimensiones cara principal (frontal): {ancho_cm} cm x {alto_cm} cm (Área cara principal: {area_cm2} cm²).
+                    {info_lateral_prompt}
                     
                     REGLAS TÉCNICAS Y NORMATIVAS OBLIGATORIAS:
-                    1. **Cruce Multicara:** No evalúes cada foto por separado; integra los datos de todas las caras (ej. cruza los ingredientes de la contraetiqueta con los sellos "ALTO EN" y claims de la cara frontal). Si algún dato obligatorio del Art. 107 o 115 no aparece en ninguna de las imágenes subidas, repórtalo como faltante indicando que debe verificarse si está en otra cara no fotografiada.
-                    2. **Lote y Fechas en Artes Pre-Imprenta:** En artes de imprenta el lote y las fechas de elaboración/vencimiento se imprimen en línea (inkjet/láser). No exijas la fecha definitiva impresa; verifica si existe la leyenda de referencia (ej. "Ver envase / tapa / borde") o una zona reservada para fechador.
-                    3. **Sellos Oficiales (Art. 120 bis DS 977/96):** Los sellos en Chile son exclusivamente OCTÓGONOS negros con borde blanco (NUNCA rombos) y las únicas 4 leyendas legales son: "ALTO EN CALORÍAS", "ALTO EN GRASAS SATURADAS", "ALTO EN AZÚCARES" y "ALTO EN SODIO". Jamás uses "Alto en energía".
-                    4. **Regla de Adición (Art. 120 bis):** Un alimento SOLO lleva sellos "ALTO EN" si en sus ingredientes se le han adicionado sodio, azúcares, miel, jarabes o grasas saturadas (o ingredientes que los contengan). Si es un alimento sin adición de nutrientes críticos, NO lleva sellos aunque supere los límites por 100 g/ml.
+                    1. **Cruce Multicara (Frontal + Laterales + Posterior):** No evalúes cada foto por separado; integra los datos de todas las caras (ej. cruza los ingredientes y tabla nutricional ubicados en los laterales con los sellos "ALTO EN" y claims de la cara frontal). Si algún dato obligatorio del Art. 107 o 115 no aparece en ninguna de las imágenes subidas, repórtalo como faltante indicando que debe verificarse si está en otra cara no fotografiada.
+                    2. **Lote y Fechas en Artes Pre-Imprenta:** En artes de imprenta el lote y las fechas de elaboración/vencimiento se imprimen en línea (inkjet/láser). No exijas la fecha definitiva impresa; verifica si existe la leyenda de referencia (ej. "Ver envase / tapa / borde / parte superior") o una zona reservada para fechador.
+                    3. **Alérgenos en la Denominación (Art. 107 h):** Si la propia denominación del producto ya identifica de forma inequívoca el alérgeno (por ejemplo, "Leche", "Huevo", "Maní", "Nuez"), el RSA exime de repetir la frase "Contiene..." o destacar nuevamente ese mismo ingrediente como alérgeno oculto; márcalo como ✅ CUMPLE indicando esta exención normativa.
+                    4. **Altura mínima del Contenido Neto (NCh 1650 / Art. 107 b):** Usa los rangos oficiales según el área de la cara principal ({area_cm2} cm²): <=32 cm²: 1,5 mm | >32 a 161 cm²: 2 mm | >161 a 645 cm²: 3 mm | >645 a 2580 cm²: 4,5 mm.
+                    5. **Sellos Oficiales (Art. 120 bis DS 977/96):** Los sellos en Chile son exclusivamente OCTÓGONOS negros con borde blanco (NUNCA rombos) y las únicas 4 leyendas legales son: "ALTO EN CALORÍAS", "ALTO EN GRASAS SATURADAS", "ALTO EN AZÚCARES" y "ALTO EN SODIO". Jamás uses "Alto en energía". El cálculo de superficie para exención (< 30 cm²) y tamaño mínimo del octógono se rige exclusivamente por el área de la **cara principal ({area_cm2} cm²)**.
+                    6. **Regla de Adición (Art. 120 bis):** Un alimento SOLO lleva sellos "ALTO EN" si en sus ingredientes se le han adicionado sodio, azúcares, miel, jarabes o grasas saturadas (o ingredientes que los contengan). Si es un alimento sin adición de nutrientes críticos (ej. leche fluida natural sin azúcares ni sodio añadidos), NO lleva sellos aunque supere los límites por 100 g/ml.
                     
-                    Entrega un informe estructurado en Markdown con semáforo (✅ CUMPLE / ⚠️ OBSERVACIÓN / 🚨 HALLAZGO CRÍTICO):
+                    Entrega el informe estructurado en Markdown con semáforo (✅ CUMPLE / ⚠️ OBSERVACIÓN / 🚨 HALLAZGO CRÍTICO):
                     
-                    1. **Denominación del alimento y Contenido Neto (Art. 107 a, b):** ¿Refleja su verdadera naturaleza? ¿El contenido neto está en unidades métricas (g, kg, ml, l) en la cara principal?
-                    2. **Lista de Ingredientes y Aditivos (Art. 107 e):** ¿Está precedida por "Ingredientes:"? ¿Los aditivos indican función y nombre específico o código SIN/INS?
-                    3. **Declaración de Alérgenos (Art. 107 h):** Verifica presencia de cereales con gluten, leche, huevo, soya, maní, frutos secos, pescado, crustáceos o sulfitos, y si están destacados en **negrita** o en frase "Contiene..." inmediatamente debajo.
-                    4. **Trazabilidad, Espacio de Fechador, Origen y Resolución Sanitaria (Art. 107 c, d, f, g, i):** Revisa leyenda/espacio para lote y fechas, país de origen, fabricante/importador y N° de Resolución Sanitaria SEREMI.
-                    5. **Tabla Nutricional (Art. 115):** Verifica declaración por 100 g/ml y por porción, porciones por envase, medida casera y nutrientes obligatorios.
-                    6. **Sellos "ALTO EN" (Art. 120 bis DS 977/96 - Etapa 3):** Cruza ingredientes (adición) + tabla nutricional (límites Etapa 3: Sólidos >=275 kcal, >=400 mg sodio, >=10 g azúcares, >=4 g grasas sat. | Líquidos >=70 kcal, >=100 mg sodio, >=5 g azúcares, >=3 g grasas sat.) + superficie cara principal ({area_cm2} cm², exento si < 30 cm²) contra los octógonos presentes en el frente.
-                    7. **Descriptores Nutricionales y Legibilidad (Art. 106 y 120):** Verifica ausencia de claims prohibidos ("Bajo en...", "Libre de...") sobre nutrientes con sello "ALTO EN" y recuerda tamaño mínimo de letra (1,5 mm general o 1 mm si cara principal < 10 cm²).
+                    1. **Denominación del alimento y Contenido Neto (Art. 107 a, b)**
+                    2. **Lista de Ingredientes y Aditivos (Art. 107 e)**
+                    3. **Declaración de Alérgenos (Art. 107 h)**
+                    4. **Trazabilidad, Espacio de Fechador, Origen y Resolución Sanitaria (Art. 107 c, d, f, g, i)**
+                    5. **Tabla Nutricional (Art. 115)**
+                    6. **Sellos "ALTO EN" (Art. 120 bis DS 977/96 - Etapa 3)**
+                    7. **Descriptores Nutricionales y Legibilidad (Art. 106 y 120)**
                     
-                    Finaliza con un **Resumen Ejecutivo para el Diseñador / Imprenta** con acciones concretas antes de aprobar la prueba de color.
+                    Finaliza con un **Resumen Ejecutivo para el Diseñador / Imprenta** con acciones concretas antes de aprobar la prueba de color y un **Dictamen Preliminar**.
                     """
                     
                     modelos_activos = [
